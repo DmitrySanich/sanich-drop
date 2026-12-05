@@ -1,0 +1,32 @@
+[package]
+name = "sanichdrop"
+version = "1.0.0"
+edition = "2021"
+description = "Sanich Drop"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2.12", default-features = false, features = ["native-tls", "json"] }
+zip = { version = "2.4", default-features = false, features = ["deflate"] }
+sha2 = "0.10"
+dirs = "6"
+rfd = "0.15"
+wry = "0.45"
+tao = "0.30"
+png = "0.18"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

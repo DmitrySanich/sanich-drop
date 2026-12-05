@@ -1,0 +1,10 @@
+# Build artifacts
+rustapp/target/
+release/
+*.pdb
+*.log
+
+# Local / OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
