@@ -1,12 +1,12 @@
 ; Установщик «Саныч Дроп» для Windows.
 ; Собирается командой:
 ;   "C:\Users\lutsa\AppData\Local\Programs\Inno Setup 6\ISCC.exe" installer\SanichDrop.iss
-; Результат: release\SanichDrop-Setup-1.1.1.exe
+; Результат: release\SanichDrop-Setup-1.1.2.exe
 ;
 ; Установка идёт в профиль пользователя, без прав администратора и без UAC.
 
 #define MyAppName "Sanich Drop"
-#define MyAppVersion "1.1.1"
+#define MyAppVersion "1.1.2"
 #define MyAppPublisher "Diman Trans"
 #define MyAppExeName "SanichDrop.exe"
 #define MyAppId "{{1EF83F58-6EA0-4C81-8CB1-ED2A1701118B}"
@@ -17,7 +17,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-VersionInfoVersion=1.1.1.0
+VersionInfoVersion=1.1.2.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=Установщик игр Sanich Drop
 VersionInfoProductName={#MyAppName}
