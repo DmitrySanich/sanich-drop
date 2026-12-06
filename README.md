@@ -8,7 +8,7 @@
 
 - **Библиотека в стиле Steam** — обложки 600 × 900, широкая обложка при наведении, установка, обновление, удаление и запуск игр.
 - **Три темы оформления** — «Стандарт» (тёмная Steam-палитра), «Тёмная» и «Белая». Переключатель — круглая иконка в правом верхнем углу: при наведении раскрывается меню, выбор сохраняется между запусками.
-- **Стандартное окно Windows** — системная рамка с кнопками «Свернуть / Развернуть / Закрыть»; размер окна запоминается между запусками.
+- **Своя рамка окна** — тёмный заголовок с кнопками «Свернуть / Развернуть / Закрыть», встроенный в дизайн приложения; размер окна запоминается между запусками.
 - **Установка из облака** — скачивание ZIP-архива по прямой ссылке (Google Диск, Яндекс Диск, Dropbox и т. п.), проверка SHA-256, распаковка в выбранную папку, автоматический поиск главного `.exe` и создание ярлыка.
 - **Загрузки** — очередь, прогресс, скорость, ETA и отмена установки.
 - **Скриншоты** — снимок экрана по горячей клавише (по умолчанию **F12**) работает только во время игры, запущенной из лаунчера. Клавишу можно переназначить, если она занята другой программой (например, Steam). Папку для снимков можно выбрать в разделе «Скриншоты».
@@ -20,12 +20,12 @@
 
 Готовый установщик лежит в разделе [Releases](https://github.com/DmitrySanich/sanich-drop/releases/latest):
 
-**[SanichDrop-Setup-1.1.2.exe](https://github.com/DmitrySanich/sanich-drop/releases/latest/download/SanichDrop-Setup-1.1.2.exe)** · 3,7 MB
+**[SanichDrop-Setup-1.1.3.exe](https://github.com/DmitrySanich/sanich-drop/releases/latest/download/SanichDrop-Setup-1.1.3.exe)** · 3,7 MB
 
 SHA-256:
 
 ```text
-EF7DF3C4BAE14A9A2F45AB996BABC0F90B993CFCAB85E77FE4022F8E8B64AE28
+64A2060B45058D1B138F17EEB64AF97517734281A1E293B030CFD9A8010FE612
 ```
 
 Установка не требует прав администратора: приложение ставится в профиль пользователя (`%LOCALAPPDATA%\Programs\SanichDrop`), ярлык создаётся на рабочем столе и в меню «Пуск».
@@ -59,14 +59,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build_release.ps1
 Скрипт собирает release-версию, готовит папку `release\stage\SanichDrop` и собирает установщик:
 
 ```text
-release\SanichDrop-Setup-1.1.2.exe
+release\SanichDrop-Setup-1.1.3.exe
 release\SHA256SUMS.txt
 ```
 
 Тихая установка для проверки:
 
 ```powershell
-.\release\SanichDrop-Setup-1.1.2.exe /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
+.\release\SanichDrop-Setup-1.1.3.exe /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
 ```
 
 ## Технологии
@@ -75,4 +75,4 @@ Rust 2021 · `eframe` / `egui` · `ureq` · `zip` · `sha2` · `serde` · `image
 
 ---
 
-Автор: **Diman Trans** · Sanich Drop v1.1.2
+Автор: **Diman Trans** · Sanich Drop v1.1.3

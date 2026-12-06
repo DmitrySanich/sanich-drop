@@ -2078,6 +2078,8 @@ impl eframe::App for SanichApp {
         }
         self.persist_window(ctx, false);
 
+        self.resize_handles(ctx);
+        self.window_bar(ctx, p);
         self.rail(ctx, p);
         self.page_header(ctx, p);
         egui::CentralPanel::default()

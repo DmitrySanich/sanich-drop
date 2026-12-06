@@ -1,7 +1,7 @@
 param()
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$version = "1.1.2"
+$version = "1.1.3"
 $release = Join-Path $root "release"
 $stage = Join-Path $release "stage\SanichDrop"
 

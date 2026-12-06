@@ -23,7 +23,7 @@ fn main() {
         .with_title("Sanich Drop")
         .with_inner_size([saved.window_width as f32, saved.window_height as f32])
         .with_min_inner_size([960.0, 620.0])
-        .with_decorations(true)
+        .with_decorations(false)
         .with_app_id("SanichDrop");
     if saved.window_maximized {
         viewport = viewport.with_maximized(true);
