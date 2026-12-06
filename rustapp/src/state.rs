@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const APP_NAME: &str = "Sanich Drop";
-pub const APP_VERSION: &str = "1.1.0";
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const PUBLISHER_HASH: &str = "e42d37a736499aa3df0ddeeb95e54c97bcff3954f5597b8cf8171d362f6dbc43";
 pub const DOWNLOADS_LIMIT: usize = 40;
 
@@ -51,6 +51,22 @@ pub fn app_dir() -> PathBuf {
         .ok()
         .and_then(|p| p.parent().map(|x| x.to_path_buf()))
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+pub fn ui_dir() -> PathBuf {
+    // 1) ui/ рядом с exe (release layout), 2) подъём вверх из target/debug (cargo run)
+    let mut base = app_dir();
+    for _ in 0..5 {
+        let cand = base.join("ui");
+        if cand.join("index.html").is_file() {
+            return cand.canonicalize().unwrap_or(cand);
+        }
+        match base.parent() {
+            Some(p) => base = p.to_path_buf(),
+            None => break,
+        }
+    }
+    app_dir().join("ui")
 }
 
 pub fn load_json(path: &Path, fallback: Value) -> Value {

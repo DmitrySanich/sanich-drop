@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanich Drop</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("sd-theme")||"default";}catch(e){}</script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app" class="app">
+  <aside class="rail">
+    <div class="brand">
+      <img class="logo avatar" src="/avatar.svg" alt="Sanich Drop">
+      <div class="brand-text">
+        <div class="brand-name">Sanich Drop</div>
+        <div class="brand-sub" id="brandSub">Diman Trans</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-btn active" data-tab="library">
+        <span>Библиотека</span><span class="nav-badge" id="navCount">0</span>
+      </button>
+      <button class="nav-btn" data-tab="screenshots">
+        <span>Скриншоты</span><span class="nav-badge hidden" id="shotCount">0</span>
+      </button>
+      <button class="nav-btn" data-tab="downloads">
+        <span>Загрузки</span><span class="nav-badge hidden" id="dlBadge">0%</span>
+      </button>
+      <button class="nav-btn" data-tab="publisher">
+        <span>Издатель</span>
+      </button>
+    </nav>
+
+    <div class="rail-foot">
+      
+      <div class="ver" id="verLine">Sanich Drop</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-text">
+        <h1 id="pageTitle">Библиотека</h1>
+        <p id="pageSub" class="sub">Игры, которые можно установить на этот компьютер</p>
+      </div>
+      <div class="top-actions">
+        <div class="theme-picker" id="themePicker">
+          <button class="icon-btn theme-toggle" id="themeToggle" title="Тема оформления" aria-label="Тема оформления" aria-haspopup="true">
+            <svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8.5 2.1a6.4 6.4 0 0 1 0 12.8z" fill="currentColor"/></svg>
+          </button>
+          <div class="theme-menu" role="menu" aria-label="Выбор темы">
+            <button class="theme-opt" data-theme="default" role="menuitem"><span class="theme-swatch sw-default"></span>Стандартная</button>
+            <button class="theme-opt" data-theme="dark" role="menuitem"><span class="theme-swatch sw-dark"></span>Тёмная</button>
+            <button class="theme-opt" data-theme="light" role="menuitem"><span class="theme-swatch sw-light"></span>Белая</button>
+          </div>
+        </div>
+        <button id="refreshBtn" class="btn ghost" title="Перечитать каталог">Обновить</button>
+        
+      </div>
+    </header>
+
+    <div id="alertBar" class="alert hidden"></div>
+
+    <section id="view-library" class="view active">
+      <div id="emptyState" class="empty hidden">
+        <div class="empty-ico">◍</div>
+        <h2>Библиотека пуста</h2>
+        <p>Игры добавляются в разделе «Издатель». После этого они появятся здесь.</p>
+        <button class="btn primary" data-goto="publisher">Перейти в издатель</button>
+      </div>
+      <div id="gameGrid" class="grid"></div>
+    </section>
+
+    <section id="view-screenshots" class="view">
+      <div class="panel shot-panel">
+        <div class="shot-copy">
+          <h2>Снимок экрана</h2>
+          <p class="sub">Клавиша делает снимок только во время игры, запущенной из Sanich Drop. По умолчанию <b>F12</b>.</p>
+        </div>
+        <div class="shot-tools">
+          <div class="hotkey-field" id="hotkeyField">
+            <span class="hotkey-label">Клавиша</span>
+            <input id="shotHotkey" readonly value="F12" spellcheck="false">
+            <button class="icon-btn" id="shotBindBtn" title="Задать сочетание">✎</button>
+          </div>
+          <button class="btn ghost" id="shotFolderBtn">Открыть папку</button>
+        </div>
+        <div id="shotStatus" class="shot-status">Игра не запущена</div>
+      </div>
+      <div id="hotkeyHint" class="hint hidden"></div>
+      <div class="panel shot-panel shot-folder">
+        <div class="shot-copy">
+          <h2>Папка для снимков</h2>
+          <p class="sub">Куда сохранять PNG. По умолчанию — папка приложения в AppData.</p>
+        </div>
+        <div class="shot-tools">
+          <input id="shotDir" class="path-input" readonly spellcheck="false" title="Текущая папка">
+          <button class="btn ghost" id="shotDirPick">Выбрать папку…</button>
+          <button class="btn ghost" id="shotDirReset">Сбросить</button>
+        </div>
+      </div>
+      <div id="shotGroups" class="shot-groups"></div>
+      <div id="shotEmpty" class="empty hidden">
+        <h2>Снимков пока нет</h2>
+        <p>Запусти игру из библиотеки и нажми F12 — снимок появится здесь.</p>
+      </div>
+    </section>
+
+    <section id="view-downloads" class="view">
+      <div id="dlActive" class="dl-active-box"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="row spread">
+            <div>
+              <h2>Управление загрузками</h2>
+              <p class="sub">Прогресс скачивания и установки — как в Steam: обложка, процент и полоса.</p>
+            </div>
+            <button id="dlClearBtn" class="btn ghost small hidden">Очистить историю</button>
+          </div>
+        </div>
+        <div id="dlList" class="dl-list"></div>
+        <div id="dlEmpty" class="dl-empty hidden">
+          <div class="empty-ico">↓</div>
+          <h2>Загрузок пока нет</h2>
+          <p>Выбери игру в Библиотеке и нажми «Установить» — здесь появится обложка, процент и полоса.</p>
+          <button class="btn primary" data-goto="library">Перейти в библиотеку</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-publisher" class="view">
+      <div class="panel gate" id="pubGate">
+        <div class="gate-card">
+          <div class="gate-ico">🔒</div>
+          <h2>Раздел «Издатель»</h2>
+          <p class="sub">Только для владельца библиотеки. Введи пароль.</p>
+          <div class="row">
+            <input id="pubPass" type="password" placeholder="Пароль" autocomplete="off">
+            <button id="pubUnlockBtn" class="btn primary">Войти</button>
+          </div>
+          <div class="hint bad" id="pubGateHint"></div>
+        </div>
+      </div>
+
+      <div id="pubBody" class="hidden">
+        <div class="pub-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="row spread">
+                <div>
+                  <h2>Добавить игру</h2>
+                  <p class="sub">Ссылка на облако, название и обложки.</p>
+                </div>
+                <button id="pubLockBtn" class="btn ghost small">Выйти</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Название игры</label>
+              <input id="pubTitle" type="text" placeholder="Выбирай мудро" spellcheck="false">
+            </div>
+
+            <div class="field">
+              <label>Ссылка на игру в облаке</label>
+              <input id="pubUrl" type="text" placeholder="https://drive.google.com/file/d/…/view?usp=sharing" spellcheck="false">
+              <div class="hint" id="pubAddHint"></div>
+            </div>
+
+            <details class="howto" open>
+              <summary>Инструкция: как загрузить игру в облако, чтобы она точно скачалась и запустилась</summary>
+              <ol class="howto-list">
+                <li><b>Одна игра — один архив ZIP.</b> Собери папку с игрой в ZIP (правый клик → «Отправить → Сжатая ZIP-папка») так, чтобы <code>Game.exe</code> лежал в корне архива или в одной папке внутри. RAR и 7z приложение не распаковывает.</li>
+                <li><b>Проверь, что внутри есть .exe.</b> После распаковки приложение само найдёт самый крупный <code>.exe</code>. Если в игре несколько запускаемых файлов, положи главный в корень архива.</li>
+                <li><b>Загружай файл, а не папку.</b> В Google Диске: «Создать → Загрузить файл». Ссылка на папку не подойдёт — приложение её отклонит.</li>
+                <li><b>Открой доступ по ссылке.</b> Google Диск: «Поделиться → Доступ по ссылке → Читатель → Копировать ссылку». Яндекс Диск и Dropbox: «Поделиться → Скопировать ссылку».</li>
+                <li><b>Проверь ссылку в режиме инкогнито.</b> Должна сразу начинаться загрузка архива, а не открываться страница просмотра.</li>
+                <li><b>Вставь ссылку сюда</b> вместе с названием и обложками: портрет 600 × 900 — для библиотеки как в Steam, широкая 920 × 430 — для «Загрузок» и подсказки при наведении.</li>
+                <li><b>Установка.</b> Нажми «Установить»: игра скачается, проверится по SHA-256, распакуется в выбранную папку, при желании создастся ярлык — и появится кнопка <b>«Запустить игру»</b>.</li>
+              </ol>
+            </details>
+
+            <div class="covers-row">
+              <div class="field">
+                <label>Обложка библиотеки · 600 × 900</label>
+                <div class="row">
+                  <input id="pubCover" type="text" placeholder="Файл PNG/JPG или ссылка" spellcheck="false">
+                  <button class="btn ghost small" id="pubCoverBtn">Выбрать…</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Широкая обложка · 920 × 430</label>
+                <div class="row">
+                  <input id="pubCoverWide" type="text" placeholder="Для «Загрузок» и наведения" spellcheck="false">
+                  <button class="btn ghost small" id="pubCoverWideBtn">Выбрать…</button>
+                </div>
+                <div class="hint">Если задана одна — используется для обоих размеров.</div>
+              </div>
+            </div>
+
+            <div class="panel-actions">
+              <button id="pubAddBtn" class="btn primary">Добавить игру в библиотеку</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Игры в библиотеке</h2>
+                <p class="sub">«Изменить» меняет название, ссылку и обложки.</p>
+              </div>
+            </div>
+            <div id="pubGames" class="pub-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="installModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow">Установка</div>
+        <h2 id="imTitle">Игра</h2>
+      </div>
+      <button class="icon-btn" id="imClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Куда установить</label>
+        <div class="row">
+          <input id="imTarget" type="text" spellcheck="false">
+          <button class="btn ghost" id="imBrowse">Выбрать…</button>
+        </div>
+        <div class="hint" id="imHint"></div>
+      </div>
+      <label class="check">
+        <input id="imShortcut" type="checkbox" checked>
+        <span>Создать ярлык на рабочем столе и в меню «Пуск»</span>
+      </label>
+      <div class="install-summary" id="imSummary"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="imCancel">Отмена</button>
+      <button class="btn primary" id="imGo">Установить</button>
+    </div>
+  </div>
+</div>
+
+<div id="editModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow">Издатель</div>
+        <h2>Изменить игру</h2>
+      </div>
+      <button class="icon-btn" id="emClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Название</label>
+        <input id="emTitle" type="text" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>Ссылка на игру в облаке</label>
+        <input id="emUrl" type="text" spellcheck="false">
+      </div>
+      <div class="covers-row">
+        <div class="field">
+          <label>Обложка 600 × 900</label>
+          <div class="row">
+            <input id="emCover" type="text" placeholder="Пусто — оставить текущую" spellcheck="false">
+            <button class="btn ghost small" id="emCoverBtn">Выбрать…</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Широкая обложка 920 × 430</label>
+          <div class="row">
+            <input id="emCoverWide" type="text" placeholder="Пусто — оставить текущую" spellcheck="false">
+            <button class="btn ghost small" id="emCoverWideBtn">Выбрать…</button>
+          </div>
+        </div>
+      </div>
+      <div class="hint bad" id="emHint"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="emCancel">Отмена</button>
+      <button class="btn primary" id="emSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div id="overlay" class="overlay hidden">
+  <div class="overlay-card">
+    <div class="overlay-head">
+      <div class="spin" id="ovSpin"></div>
+      <div>
+        <div class="eyebrow" id="ovKind">Операция</div>
+        <h2 id="ovTitle">…</h2>
+      </div>
+    </div>
+    <div class="bar"><div class="bar-fill" id="ovBar"></div></div>
+    <div class="ov-meta">
+      <span id="ovPct">0%</span>
+      <span id="ovStage">—</span>
+      <span id="ovSpeed"></span>
+    </div>
+    <div class="ov-msg" id="ovMsg"></div>
+    <div class="overlay-actions" id="ovActions">
+      <button class="btn ghost" id="ovCancel">Отменить</button>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox hidden">
+  <div class="lb-frame">
+    <img id="lbImg" alt="Скриншот">
+    <div class="lb-actions">
+      <button class="btn ghost small" id="lbClose">Закрыть (Esc)</button>
+      <button class="btn ghost small danger" id="lbDel">Удалить снимок</button>
+    </div>
+  </div>
+</div>
+
+<div id="steamHover" class="steam-hover" aria-hidden="true"></div>
+<div id="toast" class="toast hidden"></div>
+<script src="/app.js"></script>
+</body>
+</html>

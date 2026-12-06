@@ -1,7 +1,9 @@
 param()
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$version = "1.1.3"
+$cargoToml = Get-Content -LiteralPath (Join-Path $root "rustapp\Cargo.toml") -Raw
+$version = ([regex]::Match($cargoToml, '(?m)^version\s*=\s*"([^"]+)"')).Groups[1].Value
+if (-not $version) { throw "version not found in rustapp/Cargo.toml" }
 $release = Join-Path $root "release"
 $stage = Join-Path $release "stage\SanichDrop"
 
@@ -25,6 +27,13 @@ try {
 
     Copy-Item (Join-Path $root "rustapp\target\release\sanichdrop.exe") `
         (Join-Path $stage "SanichDrop.exe") -Force
+    Copy-Item (Join-Path $root "ui") (Join-Path $stage "ui") -Recurse -Force
+
+    $buildDir = Join-Path $root "rustapp\target\release\build"
+    $dll = Get-ChildItem -LiteralPath $buildDir -Filter "WebView2Loader.dll" -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+    if (-not $dll) { throw "WebView2Loader.dll (x64) not found in release build" }
+    Copy-Item $dll.FullName (Join-Path $stage "WebView2Loader.dll") -Force
 
     & $iscc (Join-Path $root "installer\SanichDrop.iss")
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup compile failed" }
