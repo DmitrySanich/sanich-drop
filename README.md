@@ -19,12 +19,12 @@
 
 Готовый установщик лежит в разделе [Releases](https://github.com/DmitrySanich/sanich-drop/releases/latest):
 
-**[SanichDrop-Setup-1.1.4.exe](https://github.com/DmitrySanich/sanich-drop/releases/latest/download/SanichDrop-Setup-1.1.4.exe)** · 2,7 МБ
+**[SanichDrop-Setup-1.1.5.exe](https://github.com/DmitrySanich/sanich-drop/releases/latest/download/SanichDrop-Setup-1.1.5.exe)** · 2,7 МБ
 
 SHA-256:
 
 ```text
-68CE3E35214DC66E5A98318CBFB6463AA8129E26DE59B9775F581DA9DBC96D71
+134C9587D3CF1C5C18826CEE1E976CD8F80F6E45954D510736AFD8677F5A6B4B
 ```
 
 Установка не требует прав администратора: приложение ставится в профиль пользователя (`%LOCALAPPDATA%\Programs\SanichDrop`), ярлык создаётся на рабочем столе и в меню «Пуск».
@@ -59,14 +59,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build_release.ps1
 Скрипт собирает release-версию, готовит папку `release\stage\SanichDrop` (exe, `WebView2Loader.dll`, `ui\`) и собирает установщик:
 
 ```text
-release\SanichDrop-Setup-1.1.4.exe
+release\SanichDrop-Setup-1.1.5.exe
 release\SHA256SUMS.txt
 ```
 
 Тихая установка для проверки:
 
 ```powershell
-.\release\SanichDrop-Setup-1.1.4.exe /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
+.\release\SanichDrop-Setup-1.1.5.exe /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
 ```
 
 ## Технологии
@@ -75,4 +75,4 @@ Rust 2021 · `wry` / `tao` / WebView2 · `ureq` · `zip` · `sha2` · `serde` ·
 
 ---
 
-Автор: **Diman Trans** · Sanich Drop v1.1.4
+Автор: **Diman Trans** · Sanich Drop v1.1.5

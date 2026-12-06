@@ -517,7 +517,7 @@ html,body{font-synthesis:none;-webkit-font-smoothing:antialiased;text-rendering:
 .view{padding:26px 34px 40px}
 .alert{margin:12px 34px 0}
 
-.grid{gap:28px 20px;grid-template-columns:repeat(auto-fill,minmax(208px,1fr));max-width:1600px}
+.grid{gap:20px 16px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));max-width:1600px}
 .card{border-radius:12px}
 .card-body{padding:10px 2px 0;min-width:0}
 .card-title{font-size:13px;font-weight:700;line-height:1.3;color:var(--text);letter-spacing:-.01em;
@@ -533,16 +533,16 @@ html,body{font-synthesis:none;-webkit-font-smoothing:antialiased;text-rendering:
   .app{grid-template-columns:224px minmax(0,1fr)}
   .topbar{padding:20px 24px 14px}
   .view{padding:22px 24px 34px}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 }
 @media (max-width:860px){
   .app{grid-template-columns:196px minmax(0,1fr)}
   .brand-sub{display:none}
   .topbar h1{font-size:23px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 }
 
 /* ---------- финальная подгонка ---------- */
-.grid{grid-template-columns:repeat(auto-fill,minmax(clamp(220px,22vw,340px),1fr));gap:22px}
 .view.active{display:block;flex:1 1 auto}
 .topbar .sub{color:#a2b8cd}
 .ver{color:#6e8499}
