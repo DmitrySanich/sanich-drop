@@ -20,12 +20,12 @@
 
 Готовый установщик лежит в разделе [Releases](https://github.com/DmitrySanich/sanich-drop/releases/latest):
 
-**[SanichDrop-Setup-1.1.0.exe](https://github.com/DmitrySanich/sanich-drop/releases/latest/download/SanichDrop-Setup-1.1.0.exe)** · 3,7 MB
+**[SanichDrop-Setup-1.1.1.exe](https://github.com/DmitrySanich/sanich-drop/releases/latest/download/SanichDrop-Setup-1.1.1.exe)** · 3,7 MB
 
 SHA-256:
 
 ```text
-B57D88D8C8B98DADEEFAD7DD512CBECCB1EC2F08CBB31D8418087DC8EE5E4A87
+2C3EE49576217E78AC659AA503054164CFE2280B502D93244781CD2059C01373
 ```
 
 Установка не требует прав администратора: приложение ставится в профиль пользователя (`%LOCALAPPDATA%\Programs\SanichDrop`), ярлык создаётся на рабочем столе и в меню «Пуск».
@@ -59,14 +59,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build_release.ps1
 Скрипт собирает release-версию, готовит папку `release\stage\SanichDrop` и собирает установщик:
 
 ```text
-release\SanichDrop-Setup-1.1.0.exe
+release\SanichDrop-Setup-1.1.1.exe
 release\SHA256SUMS.txt
 ```
 
 Тихая установка для проверки:
 
 ```powershell
-.\release\SanichDrop-Setup-1.1.0.exe /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
+.\release\SanichDrop-Setup-1.1.1.exe /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
 ```
 
 ## Технологии
@@ -75,4 +75,4 @@ Rust 2021 · `eframe` / `egui` · `ureq` · `zip` · `sha2` · `serde` · `image
 
 ---
 
-Автор: **Diman Trans** · Sanich Drop v1.1.0
+Автор: **Diman Trans** · Sanich Drop v1.1.1

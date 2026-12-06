@@ -20,6 +20,7 @@ use crate::state::{self, AppState, Settings};
 struct Palette {
     bg: Color32,
     bg2: Color32,
+    rail: Color32,
     card: Color32,
     card2: Color32,
     line: Color32,
@@ -36,6 +37,7 @@ fn pal_default() -> Palette {
     Palette {
         bg: Color32::from_rgb(0x0e, 0x14, 0x1b),
         bg2: Color32::from_rgb(0x11, 0x1a, 0x24),
+        rail: Color32::from_rgb(0x13, 0x1c, 0x27),
         card: Color32::from_rgb(0x16, 0x21, 0x2e),
         card2: Color32::from_rgb(0x1b, 0x29, 0x3a),
         line: Color32::from_rgb(0x22, 0x34, 0x4a),
@@ -53,6 +55,7 @@ fn pal_dark() -> Palette {
     Palette {
         bg: Color32::from_rgb(0x07, 0x09, 0x0b),
         bg2: Color32::from_rgb(0x0b, 0x0e, 0x12),
+        rail: Color32::from_rgb(0x0c, 0x10, 0x14),
         card: Color32::from_rgb(0x12, 0x16, 0x1c),
         card2: Color32::from_rgb(0x19, 0x1f, 0x27),
         line: Color32::from_rgb(0x26, 0x2d, 0x36),
@@ -70,6 +73,7 @@ fn pal_light() -> Palette {
     Palette {
         bg: Color32::from_rgb(0xee, 0xf1, 0xf5),
         bg2: Color32::from_rgb(0xf7, 0xf9, 0xfb),
+        rail: Color32::from_rgb(0xf3, 0xf5, 0xf8),
         card: Color32::from_rgb(0xff, 0xff, 0xff),
         card2: Color32::from_rgb(0xf1, 0xf4, 0xf8),
         line: Color32::from_rgb(0xd6, 0xdd, 0xe6),
@@ -89,6 +93,38 @@ fn palette(theme: &str) -> Palette {
         "light" => pal_light(),
         _ => pal_default(),
     }
+}
+
+fn cover_uv(tex: &egui::TextureHandle, rect: Rect) -> Rect {
+    let ts = tex.size_vec2();
+    let ra = rect.width() / rect.height().max(1.0);
+    let ta = ts.x / ts.y.max(1.0);
+    if ta > ra {
+        let f = (ra / ta).clamp(0.0, 1.0);
+        let pad = (1.0 - f) / 2.0;
+        Rect::from_min_max(egui::pos2(pad, 0.0), egui::pos2(1.0 - pad, 1.0))
+    } else {
+        let f = (ta / ra).clamp(0.0, 1.0);
+        let pad = (1.0 - f) / 2.0;
+        Rect::from_min_max(egui::pos2(0.0, pad), egui::pos2(1.0, 1.0 - pad))
+    }
+}
+
+fn vgrad(ui: &egui::Ui, rect: Rect, top: Color32, bottom: Color32) {
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(rect.left_top(), top);
+    mesh.colored_vertex(rect.right_top(), top);
+    mesh.colored_vertex(rect.right_bottom(), bottom);
+    mesh.colored_vertex(rect.left_bottom(), bottom);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    ui.painter().add(egui::Shape::mesh(mesh));
+}
+
+fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(f(a.r(), b.r()), f(a.g(), b.g()), f(a.b(), b.b()))
 }
 
 fn theme_label(theme: &str) -> &'static str {
@@ -157,6 +193,14 @@ struct Snap {
     hotkey: String,
     cover_format: String,
     catalog_url: String,
+}
+
+#[derive(Clone)]
+struct HoverCard {
+    id: String,
+    rect: Rect,
+    since: f64,
+    last_inside: f64,
 }
 
 #[derive(Default, Clone)]
@@ -248,6 +292,8 @@ pub struct SanichApp {
 
     theme_open_until: f64,
     theme_pinned: bool,
+    hover: Option<HoverCard>,
+    popup_rect: Option<Rect>,
     resize: Option<ResizeDrag>,
     win_drag: Option<WinDrag>,
 
@@ -309,6 +355,8 @@ impl SanichApp {
             snap: Snap::default(),
             theme_open_until: 0.0,
             theme_pinned: false,
+            hover: None,
+            popup_rect: None,
             resize: None,
             win_drag: None,
             toast: None,
@@ -784,86 +832,176 @@ impl SanichApp {
         }
     }
 
-    fn top_bar(&mut self, ctx: &egui::Context, p: Palette) {
-        egui::TopBottomPanel::top("top")
-            .exact_height(66.0)
+    fn rail(&mut self, ctx: &egui::Context, p: Palette) {
+        let shot_total = self.shots.get("total").and_then(|t| t.as_u64()).unwrap_or(0);
+        egui::SidePanel::left("rail")
+            .exact_width(250.0)
+            .resizable(false)
             .frame(egui::Frame {
-                fill: p.bg2,
-                stroke: Stroke::new(1.0, p.line),
-                inner_margin: egui::Margin::symmetric(18, 12),
+                fill: p.rail,
+                inner_margin: egui::Margin::symmetric(14, 18),
+                ..Default::default()
+            })
+            .show(ctx, |ui| {
+                ui.set_width(222.0);
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
+                    ui.painter().rect_filled(r, CornerRadius::same(11), p.accent);
+                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "SD", FontId::proportional(14.0), Color32::WHITE);
+                    ui.add_space(10.0);
+                    ui.vertical(|ui| {
+                        ui.add_space(3.0);
+                        ui.label(RichText::new("Sanich Drop").size(16.0).strong().color(p.text));
+                        ui.label(RichText::new("DIMAN TRANS").size(10.5).color(p.muted));
+                    });
+                });
+                ui.add_space(16.0);
+                let sep = ui.cursor().top();
+                ui.painter().hline(ui.max_rect().x_range(), sep, Stroke::new(1.0, p.line));
+                ui.add_space(18.0);
+
+                let mut go: Option<Tab> = None;
+                let items = [
+                    (Tab::Library, "Библиотека", self.catalog_count.to_string()),
+                    (Tab::Screenshots, "Скриншоты", if shot_total > 0 { shot_total.to_string() } else { String::new() }),
+                    (Tab::Downloads, "Загрузки", if self.task.active { format!("{}%", self.task.pct.round() as i64) } else { String::new() }),
+                    (Tab::Publisher, "Издатель", String::new()),
+                ];
+                for (t, label, badge) in items {
+                    if self.nav_item(ui, p, t, label, &badge) {
+                        go = Some(t);
+                    }
+                    ui.add_space(4.0);
+                }
+                if let Some(t) = go {
+                    if self.tab != t {
+                        self.tab = t;
+                        self.hover = None;
+                        self.popup_rect = None;
+                        if t == Tab::Publisher && self.publisher_unlocked {
+                            self.load_publisher();
+                        }
+                        if t == Tab::Screenshots {
+                            self.load_shots();
+                        }
+                    }
+                }
+
+                ui.with_layout(egui::Layout::bottom_up(Align::LEFT), |ui| {
+                    ui.label(RichText::new(format!("Sanich Drop {}", env!("CARGO_PKG_VERSION"))).size(10.5).color(blend(p.muted, p.rail, 0.4)));
+                    ui.add_space(4.0);
+                });
+            });
+    }
+
+    fn nav_item(&self, ui: &mut egui::Ui, p: Palette, t: Tab, label: &str, badge: &str) -> bool {
+        let selected = self.tab == t;
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 40.0), Sense::click());
+        if selected {
+            ui.painter().rect_filled(rect, CornerRadius::same(9), blend(p.rail, p.accent, 0.16));
+            ui.painter().rect_filled(
+                Rect::from_min_max(rect.min, egui::pos2(rect.left() + 3.0, rect.bottom())),
+                CornerRadius::same(2),
+                p.accent,
+            );
+        } else if resp.hovered() {
+            ui.painter().rect_filled(rect, CornerRadius::same(9), blend(p.rail, p.text, 0.05));
+        }
+        let col = if selected { p.text } else { blend(p.muted, p.text, 0.45) };
+        ui.painter().text(
+            egui::pos2(rect.left() + 16.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            label,
+            FontId::proportional(13.5),
+            col,
+        );
+        if !badge.is_empty() {
+            let galley = ui.painter().layout_no_wrap(badge.to_string(), FontId::proportional(10.5), col);
+            let bw = galley.size().x + 14.0;
+            let br = Rect::from_center_size(
+                egui::pos2(rect.right() - 14.0 - bw / 2.0, rect.center().y),
+                egui::vec2(bw, 18.0),
+            );
+            ui.painter().rect_filled(br, CornerRadius::same(9), if selected { blend(p.rail, p.accent, 0.3) } else { p.card2 });
+            ui.painter().galley(
+                egui::pos2(br.center().x - galley.size().x / 2.0, br.center().y - galley.size().y / 2.0),
+                galley,
+                col,
+            );
+        }
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        resp.clicked()
+    }
+
+    fn page_header(&mut self, ctx: &egui::Context, p: Palette) {
+        let (title, sub) = match self.tab {
+            Tab::Library => ("Библиотека", "Игры, которые можно установить на этот компьютер"),
+            Tab::Screenshots => ("Скриншоты", "Только во время игры, запущенной из Sanich Drop"),
+            Tab::Downloads => ("Загрузки", "Скачивание, проверка и установка игр"),
+            Tab::Publisher => ("Издатель", "Добавление игр в библиотеку и правка карточек"),
+        };
+        egui::TopBottomPanel::top("pagehead")
+            .exact_height(84.0)
+            .frame(egui::Frame {
+                fill: p.bg,
+                inner_margin: egui::Margin::symmetric(28, 16),
                 ..Default::default()
             })
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    let (r, _) = ui.allocate_exact_size(Vec2::splat(38.0), Sense::hover());
-                    ui.painter().circle_filled(r.center(), 19.0, p.accent);
-                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "SD", FontId::proportional(14.0), Color32::WHITE);
-                    ui.add_space(9.0);
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Sanich Drop").size(17.0).strong().color(p.text));
-                        ui.label(RichText::new(&self.publisher).size(11.0).color(p.muted));
+                        ui.label(RichText::new(title).size(24.0).strong().color(p.text));
+                        ui.label(RichText::new(sub).size(12.0).color(p.muted));
                     });
-                    ui.add_space(26.0);
-                    for (t, label) in [
-                        (Tab::Library, "Библиотека"),
-                        (Tab::Screenshots, "Скриншоты"),
-                        (Tab::Downloads, "Загрузки"),
-                        (Tab::Publisher, "Издатель"),
-                    ] {
-                        let selected = self.tab == t;
-                        let b = egui::Button::new(
-                            RichText::new(label).size(14.0).color(if selected { p.text } else { p.muted }),
-                        )
-                        .fill(if selected { p.card2 } else { Color32::TRANSPARENT })
-                        .stroke(Stroke::NONE)
-                        .min_size(Vec2::new(96.0, 32.0));
-                        if ui.add(b).clicked() && !selected {
-                            self.tab = t;
-                            if t == Tab::Publisher && self.publisher_unlocked {
-                                self.load_publisher();
-                            }
-                            if t == Tab::Screenshots {
-                                self.load_shots();
-                            }
-                        }
-                    }
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         self.theme_picker(ui, p);
                         ui.add_space(6.0);
-                        let refresh = egui::Button::new(RichText::new("Обновить").size(13.0).color(p.text))
-                            .fill(p.card2)
-                            .stroke(Stroke::new(1.0, p.line))
-                            .min_size(Vec2::new(88.0, 32.0));
-                        if ui.add(refresh).on_hover_text("Перечитать каталог").clicked() {
-                            self.spawn_api(Tag::Refreshed, "refresh_catalog", vec![]);
+                        match self.tab {
+                            Tab::Library => {
+                                let refresh = egui::Button::new(RichText::new("Обновить").size(13.0).color(p.text))
+                                    .fill(p.card2)
+                                    .stroke(Stroke::new(1.0, p.line))
+                                    .min_size(Vec2::new(94.0, 32.0));
+                                if ui.add(refresh).on_hover_text("Перечитать каталог").clicked() {
+                                    self.spawn_api(Tag::Refreshed, "refresh_catalog", vec![]);
+                                }
+                            }
+                            Tab::Downloads => {
+                                let refresh = egui::Button::new(RichText::new("Обновить").size(13.0).color(p.text))
+                                    .fill(p.card2)
+                                    .stroke(Stroke::new(1.0, p.line))
+                                    .min_size(Vec2::new(94.0, 32.0));
+                                if ui.add(refresh).on_hover_text("Перечитать каталог").clicked() {
+                                    self.spawn_api(Tag::Refreshed, "refresh_catalog", vec![]);
+                                }
+                            }
+                            Tab::Screenshots => {
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new("Открыть папку").size(12.5).color(p.text))
+                                            .fill(p.card2)
+                                            .stroke(Stroke::new(1.0, p.line))
+                                            .min_size(Vec2::new(130.0, 32.0)),
+                                    )
+                                    .clicked()
+                                {
+                                    self.spawn_api(Tag::None, "screenshot_open_folder", vec![]);
+                                }
+                            }
+                            Tab::Publisher => {}
                         }
                     });
                 });
+                let y = ui.max_rect().bottom() + 15.0;
+                ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(1.0, p.line));
             });
     }
 
     // -------------------------------------------------------------- библиотека
 
     fn library(&mut self, ui: &mut egui::Ui, p: Palette) {
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(RichText::new("Библиотека").size(26.0).strong().color(p.text));
-                let sub = if self.catalog_count > 0 {
-                    format!("{} игр · каталог {}", self.catalog_count, if self.publisher.is_empty() { "" } else { &self.publisher })
-                } else {
-                    "В каталоге пока нет игр".to_string()
-                };
-                ui.label(RichText::new(sub).size(12.0).color(p.muted));
-            });
-            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                let w = 260.0_f32.min(ui.available_width());
-                let te = egui::TextEdit::singleline(&mut self.search)
-                    .hint_text("Поиск по играм")
-                    .vertical_align(Align::Center);
-                if ui.add_sized([w, 34.0], te).changed() {}
-            });
-        });
-        ui.add_space(14.0);
         if !self.catalog_error.is_empty() {
             egui::Frame {
                 fill: if p.light { Color32::from_rgb(0xff, 0xf4, 0xe0) } else { Color32::from_rgb(0x2a, 0x22, 0x10) },
@@ -878,119 +1016,249 @@ impl SanichApp {
             ui.add_space(10.0);
         }
         let q = self.search.trim().to_lowercase();
-        let games: Vec<Game> = self
+        let mut games: Vec<Game> = self
             .games
             .iter()
             .filter(|g| q.is_empty() || g.title.to_lowercase().contains(&q))
             .cloned()
             .collect();
+        games.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
         if games.is_empty() {
             self.empty_library(ui, p);
             return;
         }
         let wide = self.snap.cover_format != "poster";
-        let cw = if wide { 252.0 } else { 202.0 };
-        let ch = if wide { 142.0 } else { 300.0 };
+        let gap = 16.0;
         let avail = ui.available_width();
-        let cols = ((avail + 14.0) / (cw + 14.0)).floor().max(1.0) as usize;
+        let cols = (((avail + gap) / (160.0 + gap)).floor() as usize).max(1);
+        let cw = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).min(196.0).floor();
+        let ch = (cw * 1.5).floor();
         let mut actions: Vec<Action> = Vec::new();
+        let mut cand: Option<(String, Rect)> = None;
         egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
             for row in games.chunks(cols) {
                 ui.horizontal(|ui| {
                     for g in row {
                         ui.push_id(&g.id, |ui| {
-                            self.game_card(ui, g, wide, cw, ch, p, &mut actions);
+                            let (resp, rect) = self.cover_card(ui, g, cw, ch, p);
+                            if resp.hovered() {
+                                cand = Some((g.id.clone(), rect));
+                            }
+                            if resp.clicked() {
+                                actions.push(Action::Detail(g.clone()));
+                            }
                         });
+                        ui.add_space(gap);
                     }
                 });
-                ui.add_space(14.0);
+                ui.add_space(12.0);
             }
         });
+        let now = ui.input(|i| i.time);
+        let pointer = ui.ctx().input(|i| i.pointer.hover_pos());
+        let popup_rect = self.popup_rect;
+        let over_popup = matches!((pointer, popup_rect), (Some(pt), Some(r)) if r.contains(pt));
+        let over_card = matches!((pointer, &self.hover), (Some(pt), Some(h)) if h.rect.contains(pt));
+        if over_popup || over_card {
+            if let Some(h) = &mut self.hover {
+                h.last_inside = now;
+            }
+        }
+        match (&mut self.hover, cand) {
+            (Some(h), Some((id, rect))) if h.id == id => h.rect = rect,
+            (Some(h), _) => {
+                if now - h.last_inside > 0.18 {
+                    self.hover = None;
+                    self.popup_rect = None;
+                }
+            }
+            (None, Some((id, rect))) => {
+                self.hover = Some(HoverCard { id, rect, since: now, last_inside: now });
+            }
+            _ => {}
+        }
         self.run_actions(actions);
+        if self.hover.is_some() {
+            self.hover_popup(ui.ctx(), p);
+        }
     }
 
-    fn game_card(&mut self, ui: &mut egui::Ui, g: &Game, wide: bool, cw: f32, ch: f32, p: Palette, actions: &mut Vec<Action>) {
-        egui::Frame {
-            fill: p.card,
-            stroke: Stroke::new(1.0, p.line),
-            inner_margin: egui::Margin::same(10),
-            corner_radius: CornerRadius::same(12),
-            ..Default::default()
+    fn cover_card(&mut self, ui: &mut egui::Ui, g: &Game, cw: f32, ch: f32, p: Palette) -> (egui::Response, Rect) {
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(cw, ch), Sense::click());
+        ui.painter().rect_filled(rect, CornerRadius::same(10), p.card2);
+        let wide = false;
+        let mut painted = false;
+        if let Some(src) = Self::game_cover_src(g, wide) {
+            let key = format!("poster:{}", g.id);
+            if let Some(tex) = self.image(ui.ctx(), &key, Some(src), rect.size(), p) {
+                let uv = cover_uv(&tex, rect);
+                ui.painter().image(tex.id(), rect, uv, Color32::WHITE);
+                painted = true;
+            }
         }
-        .show(ui, |ui| {
-            ui.set_width(cw);
-            let (rect, resp) = ui.allocate_exact_size(Vec2::new(cw, ch), Sense::click());
-            let mut painted = false;
-            if let Some(src) = Self::game_cover_src(g, wide) {
-                if let Some(tex) = self.image(ui.ctx(), &format!("cover:{}:{}", g.id, wide), Some(src), rect.size(), p) {
-                    ui.painter().image(
-                        tex.id(),
-                        rect,
-                        Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+        if !painted {
+            let letter = g.title.chars().next().unwrap_or('?').to_string();
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, letter, FontId::proportional((cw * 0.3).max(28.0)), p.muted);
+        }
+        if g.installed {
+            let txt = "Установлена";
+            let galley = ui.painter().layout_no_wrap(txt.to_string(), FontId::proportional(10.0), blend(p.good, Color32::WHITE, 0.25));
+            let br = Rect::from_min_size(
+                egui::pos2(rect.left() + 8.0, rect.top() + 8.0),
+                egui::vec2(galley.size().x + 14.0, 19.0),
+            );
+            ui.painter().rect_filled(br, CornerRadius::same(10), Color32::from_black_alpha(210));
+            ui.painter().rect_stroke(br, CornerRadius::same(10), Stroke::new(1.0, blend(p.good, p.card, 0.5)), egui::StrokeKind::Inside);
+            ui.painter().galley(
+                egui::pos2(br.center().x - galley.size().x / 2.0, br.center().y - galley.size().y / 2.0),
+                galley,
+                Color32::WHITE,
+            );
+        }
+        if resp.hovered() {
+            let wash = if p.light { Color32::from_black_alpha(8) } else { Color32::from_white_alpha(12) };
+            ui.painter().rect_filled(rect, CornerRadius::same(10), wash);
+            ui.painter().rect_stroke(rect, CornerRadius::same(10), Stroke::new(1.5, p.accent), egui::StrokeKind::Inside);
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        (resp, rect)
+    }
+
+    fn hover_popup(&mut self, ctx: &egui::Context, p: Palette) {
+        let Some(h) = self.hover.clone() else {
+            self.popup_rect = None;
+            return;
+        };
+        let now = ctx.input(|i| i.time);
+        if now - h.since < 0.24 {
+            self.popup_rect = None;
+            ctx.request_repaint_after(std::time::Duration::from_millis(40));
+            return;
+        }
+        let Some(g) = self.games.iter().find(|g| g.id == h.id).cloned() else {
+            self.hover = None;
+            self.popup_rect = None;
+            return;
+        };
+        let screen = ctx.screen_rect();
+        let w = 344.0;
+        let art_h = 132.0;
+        let est_h = art_h + 210.0;
+        let mut x = h.rect.right() + 14.0;
+        if x + w > screen.right() - 12.0 {
+            x = h.rect.left() - w - 14.0;
+        }
+        x = x.max(screen.left() + 12.0);
+        let y = (h.rect.top() - 10.0)
+            .min(screen.bottom() - est_h - 12.0)
+            .max(screen.top() + 44.0);
+        let mut actions: Vec<Action> = Vec::new();
+        let shell = blend(p.card, p.bg, 0.22);
+        let area = egui::Area::new(egui::Id::new("hover_card"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(egui::pos2(x, y))
+            .show(ctx, |ui| {
+                egui::Frame {
+                    fill: shell,
+                    stroke: Stroke::new(1.0, blend(p.line, p.accent, 0.25)),
+                    corner_radius: CornerRadius::same(10),
+                    inner_margin: egui::Margin::same(0),
+                    shadow: egui::epaint::Shadow {
+                        offset: [0, 22],
+                        blur: 60,
+                        spread: 0,
+                        color: Color32::from_black_alpha(165),
+                    },
+                    ..Default::default()
+                }
+                .show(ui, |ui| {
+                    ui.set_width(w);
+                    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, art_h), Sense::hover());
+                    ui.painter().rect_filled(rect, CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, p.card2);
+                    if let Some(src) = Self::game_cover_src(&g, true) {
+                        if let Some(tex) = self.image(ui.ctx(), &format!("hover:{}", g.id), Some(src), rect.size(), p) {
+                            let uv = cover_uv(&tex, rect);
+                            ui.painter().image(tex.id(), rect, uv, Color32::WHITE);
+                        }
+                    }
+                    vgrad(ui, rect, Color32::TRANSPARENT, shell);
+                    let galley = ui.painter().layout(
+                        g.title.clone(),
+                        FontId::proportional(19.0),
                         Color32::WHITE,
+                        w - 32.0,
                     );
-                    painted = true;
-                }
-            }
-            if !painted {
-                ui.painter().rect_filled(rect, CornerRadius::same(9), p.card2);
-                let letter = g.title.chars().next().unwrap_or('?').to_string();
-                ui.painter().text(rect.center(), Align2::CENTER_CENTER, letter, FontId::proportional(46.0), p.muted);
-            }
-            if resp.hovered() {
-                ui.painter().rect_stroke(rect, CornerRadius::same(9), Stroke::new(1.5, p.accent), egui::StrokeKind::Inside);
-                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-            }
-            if resp.clicked() {
-                actions.push(Action::Detail(g.clone()));
-            }
-            ui.add_space(8.0);
-            ui.label(RichText::new(&g.title).size(14.5).strong().color(p.text));
-            let mut meta = String::new();
-            if !g.version.is_empty() {
-                meta.push_str(&format!("v{}", g.version));
-            }
-            if g.size > 0.0 {
-                if !meta.is_empty() {
-                    meta.push_str(" · ");
-                }
-                meta.push_str(&fmt_size(g.size));
-            }
-            if g.playtime >= 60.0 {
-                if !meta.is_empty() {
-                    meta.push_str(" · ");
-                }
-                meta.push_str(&format!("{} в игре", fmt_playtime(g.playtime)));
-            }
-            ui.label(RichText::new(meta).size(11.5).color(p.muted));
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if g.installed {
-                    let b = egui::Button::new(RichText::new("Играть").size(13.0).color(Color32::WHITE))
-                        .fill(p.accent)
-                        .stroke(Stroke::NONE)
-                        .min_size(Vec2::new(96.0, 30.0));
-                    if ui.add(b).clicked() {
-                        actions.push(Action::Play(g.id.clone()));
-                    }
-                    let f = egui::Button::new(RichText::new("Папка").size(12.0).color(p.muted))
-                        .fill(Color32::TRANSPARENT)
-                        .stroke(Stroke::new(1.0, p.line))
-                        .min_size(Vec2::new(64.0, 30.0));
-                    if ui.add(f).clicked() {
-                        actions.push(Action::OpenFolder(g.id.clone()));
-                    }
-                } else {
-                    let b = egui::Button::new(RichText::new("Установить").size(13.0).color(Color32::WHITE))
-                        .fill(p.accent)
-                        .stroke(Stroke::NONE)
-                        .min_size(Vec2::new(106.0, 30.0));
-                    if ui.add(b).clicked() {
-                        actions.push(Action::Install(g.clone()));
-                    }
-                }
+                    let ty = rect.bottom() - 26.0;
+                    ui.painter().galley(egui::pos2(rect.left() + 16.0, ty), galley.clone(), Color32::WHITE);
+                    let state = if g.installed {
+                        format!("Установлена{}", if g.size > 0.0 { format!(" · {}", fmt_size(g.size)) } else { String::new() })
+                    } else {
+                        format!("Не установлена{}", if g.size > 0.0 { format!(" · {}", fmt_size(g.size)) } else { String::new() })
+                    };
+                    ui.painter().text(
+                        egui::pos2(rect.left() + 16.0, ty + galley.size().y + 4.0),
+                        Align2::LEFT_TOP,
+                        state,
+                        FontId::proportional(11.0),
+                        if g.installed { p.good } else { p.muted },
+                    );
+                    ui.add_space(20.0);
+                    ui.horizontal(|ui| {
+                        ui.add_space(16.0);
+                        let pw = w - 32.0;
+                        egui::Frame {
+                            fill: if p.light { Color32::from_black_alpha(8) } else { Color32::from_black_alpha(56) },
+                            stroke: Stroke::new(1.0, p.line),
+                            inner_margin: egui::Margin::symmetric(11, 8),
+                            corner_radius: CornerRadius::same(8),
+                            ..Default::default()
+                        }
+                        .show(ui, |ui| {
+                            ui.set_width(pw - 22.0);
+                            let line = if g.playtime >= 60.0 {
+                                format!("Всего в игре: {}", fmt_playtime(g.playtime))
+                            } else {
+                                "Вы ещё не играли".to_string()
+                            };
+                            ui.label(RichText::new(line).size(12.0).color(blend(p.text, p.muted, 0.15)));
+                        });
+                    });
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        ui.add_space(16.0);
+                        if g.installed {
+                            let b = egui::Button::new(RichText::new("Играть").size(12.0).strong().color(Color32::from_rgb(4, 18, 29)))
+                                .fill(p.accent)
+                                .stroke(Stroke::NONE)
+                                .min_size(Vec2::new(96.0, 30.0))
+                                .corner_radius(CornerRadius::same(7));
+                            if ui.add(b).clicked() {
+                                actions.push(Action::Play(g.id.clone()));
+                            }
+                            let f = egui::Button::new(RichText::new("Папка").size(12.0).color(p.text))
+                                .fill(p.card2)
+                                .stroke(Stroke::new(1.0, p.line))
+                                .min_size(Vec2::new(76.0, 30.0))
+                                .corner_radius(CornerRadius::same(7));
+                            if ui.add(f).clicked() {
+                                actions.push(Action::OpenFolder(g.id.clone()));
+                            }
+                        } else {
+                            let b = egui::Button::new(RichText::new("Установить").size(12.0).strong().color(Color32::from_rgb(4, 18, 29)))
+                                .fill(p.accent)
+                                .stroke(Stroke::NONE)
+                                .min_size(Vec2::new(112.0, 30.0))
+                                .corner_radius(CornerRadius::same(7));
+                            if ui.add(b).clicked() {
+                                actions.push(Action::Install(g.clone()));
+                            }
+                        }
+                    });
+                    ui.add_space(13.0);
+                });
             });
-        });
+        self.popup_rect = Some(area.response.rect);
+        self.run_actions(actions);
     }
 
     fn empty_library(&mut self, ui: &mut egui::Ui, p: Palette) {
@@ -1018,11 +1286,7 @@ impl SanichApp {
     // -------------------------------------------------------------- загрузки
 
     fn downloads(&mut self, ui: &mut egui::Ui, p: Palette) {
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(RichText::new("Загрузки").size(26.0).strong().color(p.text));
-                ui.label(RichText::new("Установка и распаковка игр").size(12.0).color(p.muted));
-            });
+        if !self.downloads.is_empty() {
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                 if ui
                     .add(egui::Button::new(RichText::new("Очистить историю").size(12.0).color(p.muted)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, p.line)).min_size(Vec2::new(140.0, 30.0)))
@@ -1032,8 +1296,8 @@ impl SanichApp {
                     self.downloads.clear();
                 }
             });
-        });
-        ui.add_space(14.0);
+            ui.add_space(8.0);
+        }
         if self.task.active {
             egui::Frame {
                 fill: p.card,
@@ -1148,21 +1412,15 @@ impl SanichApp {
             return;
         }
 
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(RichText::new("Издатель").size(26.0).strong().color(p.text));
-                ui.label(RichText::new("Управление каталогом игр").size(12.0).color(p.muted));
-            });
-            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("Заблокировать").size(12.0).color(p.muted)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, p.line)).min_size(Vec2::new(130.0, 30.0))).clicked() {
-                    self.spawn_api(Tag::Locked, "publisher_lock", vec![]);
-                }
-                if ui.add(egui::Button::new(RichText::new("+ Добавить игру").color(Color32::WHITE)).fill(p.accent).min_size(Vec2::new(150.0, 30.0))).clicked() {
-                    self.add_open = !self.add_open;
-                }
-            });
+        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+            if ui.add(egui::Button::new(RichText::new("Заблокировать").size(12.0).color(p.muted)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, p.line)).min_size(Vec2::new(130.0, 30.0))).clicked() {
+                self.spawn_api(Tag::Locked, "publisher_lock", vec![]);
+            }
+            if ui.add(egui::Button::new(RichText::new("+ Добавить игру").color(Color32::WHITE)).fill(p.accent).min_size(Vec2::new(150.0, 30.0))).clicked() {
+                self.add_open = !self.add_open;
+            }
         });
-        ui.add_space(12.0);
+        ui.add_space(4.0);
 
         if self.add_open {
             self.add_form(ui, p);
@@ -1263,19 +1521,7 @@ impl SanichApp {
     // -------------------------------------------------------------- скриншоты
 
     fn screenshots(&mut self, ui: &mut egui::Ui, p: Palette) {
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(RichText::new("Скриншоты").size(26.0).strong().color(p.text));
-                let total = self.shots.get("total").and_then(|t| t.as_u64()).unwrap_or(0);
-                ui.label(RichText::new(format!("{} снимков", total)).size(12.0).color(p.muted));
-            });
-            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("Открыть папку").size(12.0).color(p.text)).fill(p.card2).stroke(Stroke::new(1.0, p.line)).min_size(Vec2::new(130.0, 30.0))).clicked() {
-                    self.spawn_api(Tag::None, "screenshot_open_folder", vec![]);
-                }
-            });
-        });
-        ui.add_space(12.0);
+        ui.add_space(2.0);
 
         egui::Frame {
             fill: p.card,
@@ -1300,8 +1546,14 @@ impl SanichApp {
                     ui.label(RichText::new("снимки работают только во время игры").size(12.0).color(p.muted));
                 }
             });
-            if !self.hotkey_status.is_empty() {
-                ui.label(RichText::new(&self.hotkey_status).size(11.0).color(p.muted));
+            if let Some(key) = self.hotkey_status.strip_prefix("fail:") {
+                if !key.is_empty() {
+                    ui.label(
+                        RichText::new(format!("Клавиша {key} занята другой программой — выберите другую"))
+                            .size(11.0)
+                            .color(p.warn),
+                    );
+                }
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
@@ -1828,11 +2080,12 @@ impl eframe::App for SanichApp {
 
         self.resize_handles(ctx);
         self.window_bar(ctx, p);
-        self.top_bar(ctx, p);
+        self.rail(ctx, p);
+        self.page_header(ctx, p);
         egui::CentralPanel::default()
             .frame(egui::Frame {
                 fill: p.bg,
-                inner_margin: egui::Margin::symmetric(22, 18),
+                inner_margin: egui::Margin::symmetric(28, 22),
                 ..Default::default()
             })
             .show(ctx, |ui| {
