@@ -281,6 +281,7 @@ fn bootstrap(st: &AppState) -> Value {
             "screenshot_hotkey": settings.screenshot_hotkey,
             "screenshots_dir": settings.screenshots_dir,
             "screenshots_default": crate::state::screenshots_dir().to_string_lossy(),
+            "theme": settings.theme,
         },
         "publisher_unlocked": st.unlocked.load(Ordering::SeqCst),
         "hotkey_status": st.hotkey_status.lock().map(|s| s.clone()).unwrap_or_default(),
@@ -327,6 +328,11 @@ fn save_settings(st: &AppState, patch: Value) -> Value {
                 }
             }
             s.screenshots_dir = dir;
+        }
+        if let Some(v) = o.get("theme").and_then(|v| v.as_str()) {
+            if matches!(v, "default" | "dark" | "light") {
+                s.theme = v.to_string();
+            }
         }
     }
     save_settings_file(&s);

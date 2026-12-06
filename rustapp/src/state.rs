@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const APP_NAME: &str = "Sanich Drop";
-pub const APP_VERSION: &str = "1.0.0";
+pub const APP_VERSION: &str = "1.1.0";
 pub const PUBLISHER_HASH: &str = "e42d37a736499aa3df0ddeeb95e54c97bcff3954f5597b8cf8171d362f6dbc43";
 pub const DOWNLOADS_LIMIT: usize = 40;
 
@@ -51,22 +51,6 @@ pub fn app_dir() -> PathBuf {
         .ok()
         .and_then(|p| p.parent().map(|x| x.to_path_buf()))
         .unwrap_or_else(|| PathBuf::from("."))
-}
-
-pub fn ui_dir() -> PathBuf {
-    // 1) ui/ next to the exe (release layout), 2) walking up from target/debug (cargo run)
-    let mut base = app_dir();
-    for _ in 0..5 {
-        let cand = base.join("ui");
-        if cand.join("index.html").is_file() {
-            return cand.canonicalize().unwrap_or(cand);
-        }
-        match base.parent() {
-            Some(p) => base = p.to_path_buf(),
-            None => break,
-        }
-    }
-    app_dir().join("ui")
 }
 
 pub fn load_json(path: &Path, fallback: Value) -> Value {
@@ -124,6 +108,7 @@ pub struct Settings {
     pub window_width: f64,
     pub window_height: f64,
     pub window_maximized: bool,
+    pub theme: String,
 }
 
 pub fn config_json() -> Value {
@@ -144,6 +129,7 @@ pub fn load_settings() -> Settings {
         window_width: 1220.0,
         window_height: 780.0,
         window_maximized: false,
+        theme: "default".to_string(),
     };
     if let Value::Object(m) = data {
         if let Some(v) = m.get("install_root").and_then(|v| v.as_str()) {
@@ -178,6 +164,11 @@ pub fn load_settings() -> Settings {
         if let Some(v) = m.get("window_maximized").and_then(|v| v.as_bool()) {
             s.window_maximized = v;
         }
+        if let Some(v) = m.get("theme").and_then(|v| v.as_str()) {
+            if matches!(v, "default" | "dark" | "light") {
+                s.theme = v.to_string();
+            }
+        }
         if !s.catalog_url.is_empty() {
             // адрес поставки из config.json важнее
         } else if let Some(v) = m.get("catalog_url").and_then(|v| v.as_str()) {
@@ -198,6 +189,7 @@ pub fn save_settings(s: &Settings) {
         "window_width": s.window_width,
         "window_height": s.window_height,
         "window_maximized": s.window_maximized,
+        "theme": s.theme,
     });
     save_json_atomic(&user_data_dir().join("settings.json"), &v);
 }

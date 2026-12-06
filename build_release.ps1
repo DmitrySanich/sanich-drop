@@ -1,7 +1,7 @@
 param()
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$version = "1.0.0"
+$version = "1.1.0"
 $release = Join-Path $root "release"
 $stage = Join-Path $release "stage\SanichDrop"
 
@@ -22,16 +22,9 @@ try {
 
     if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
-    New-Item -ItemType Directory -Path (Join-Path $stage "ui") -Force | Out-Null
 
     Copy-Item (Join-Path $root "rustapp\target\release\sanichdrop.exe") `
         (Join-Path $stage "SanichDrop.exe") -Force
-    Copy-Item (Join-Path $root "rustapp\target\release\WebView2Loader.dll") `
-        (Join-Path $stage "WebView2Loader.dll") -Force
-    if (-not (Test-Path (Join-Path $stage "WebView2Loader.dll"))) {
-        throw "WebView2Loader.dll missing from stage"
-    }
-    Copy-Item (Join-Path $root "ui\*") (Join-Path $stage "ui") -Recurse -Force
 
     & $iscc (Join-Path $root "installer\SanichDrop.iss")
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup compile failed" }

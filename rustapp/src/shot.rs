@@ -93,6 +93,8 @@ pub fn list() -> Value {
                 for (name, size, ts) in items {
                     shots.push(json!({
                         "name": name,
+                        "rel": format!("{}/{}", gid, name),
+                        "path": root.join(&gid).join(&name).to_string_lossy(),
                         "url": format!("/shot/{}/{}", gid, urlencode(&name)),
                         "size": size,
                         "ts": ts,
@@ -142,7 +144,7 @@ pub fn delete(rel: &str) -> Value {
 // ------------------------------------------------------------------- снимок
 
 /// Игра, запущенная из лаунчера прямо сейчас (если есть).
-fn active_game(st: &Arc<AppState>) -> Option<String> {
+pub fn active_game(st: &Arc<AppState>) -> Option<String> {
     let last = st.last_game.lock().map(|g| g.clone()).unwrap_or_default();
     let plays = st.active_plays.lock().ok()?;
     if plays.is_empty() {
@@ -265,14 +267,10 @@ fn grab_png(_path: &std::path::Path) -> Result<(u32, u32), String> {
 }
 
 fn save_png(path: &std::path::Path, rgba: &[u8], w: u32, h: u32) -> Result<(), String> {
-    let file = fs::File::create(path).map_err(|e| e.to_string())?;
-    let wtr = std::io::BufWriter::new(file);
-    let mut enc = png::Encoder::new(wtr, w, h);
-    enc.set_color(png::ColorType::Rgba);
-    enc.set_depth(png::BitDepth::Eight);
-    let mut writer = enc.write_header().map_err(|e| e.to_string())?;
-    writer.write_image_data(rgba).map_err(|e| e.to_string())?;
-    Ok(())
+    let img: image::RgbaImage = image::ImageBuffer::from_raw(w, h, rgba.to_vec())
+        .ok_or_else(|| "Неверный размер изображения".to_string())?;
+    img.save_with_format(path, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())
 }
 
 // --------------------------------------------------------------- глобальный хоткей
