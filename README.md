@@ -25,7 +25,7 @@
 SHA-256:
 
 ```text
-9020BC41CA344EF91CCACFEE7508EA2C3487E379355CEAD7712E14E28D3178AC
+B57D88D8C8B98DADEEFAD7DD512CBECCB1EC2F08CBB31D8418087DC8EE5E4A87
 ```
 
 Установка не требует прав администратора: приложение ставится в профиль пользователя (`%LOCALAPPDATA%\Programs\SanichDrop`), ярлык создаётся на рабочем столе и в меню «Пуск».

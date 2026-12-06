@@ -11,11 +11,22 @@ fn main() {
     let rc_path = out.join("resource.rc");
     let obj_path = out.join("resource.o");
 
+    let ver = std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "1.0.0".to_string());
+    let mut nums: Vec<u32> = ver
+        .split('.')
+        .map(|s| s.parse::<u32>().unwrap_or(0))
+        .collect();
+    while nums.len() < 4 {
+        nums.push(0);
+    }
+    let ver_num = format!("{},{},{},{}", nums[0], nums[1], nums[2], nums[3]);
+    let ver_str = format!("{}.{}.{}.{}", nums[0], nums[1], nums[2], nums[3]);
+
     let rc = format!(
         r#"#pragma code_page(65001)
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION {ver_num}
+PRODUCTVERSION {ver_num}
 FILEFLAGSMASK 0x3f
 FILEFLAGS 0x0
 FILEOS 0x40004
@@ -28,9 +39,9 @@ BLOCK "040904b0"
 VALUE "CompanyName", "Diman Trans"
 VALUE "LegalCopyright", "(c) 2026 Diman Trans"
 VALUE "OriginalFilename", "SanichDrop.exe"
-VALUE "FileVersion", "1.0.0.0"
+VALUE "FileVersion", "{ver_str}"
 VALUE "ProductName", "Sanich Drop"
-VALUE "ProductVersion", "1.0.0.0"
+VALUE "ProductVersion", "{ver_str}"
 VALUE "FileDescription", "Sanich Drop - application installer"
 }}
 }}
